@@ -44,7 +44,7 @@ import (
 	ids!: [string & !~"^\\s*$", ...string & !~"^\\s*$"] & list.UniqueItems()
 })
 #CalendarSelection: #DisabledSelection | #DefaultSelection | #AllSelection | #SelectedSelection
-#TaskSelection: #DisabledSelection | #AllSelection | #SelectedSelection
+#TaskSelection:     #DisabledSelection | #AllSelection | #SelectedSelection
 
 #CollectionAttribution: close({
 	principal_ids!: [...common.#PrincipalID] & list.UniqueItems()
@@ -55,7 +55,7 @@ let connectionCommon = {
 	calendars!: #CalendarSelection
 	tasks!:     #TaskSelection
 	attribution?: close({
-		calendars?: [string]: #CollectionAttribution
+		calendars?: [string]:  #CollectionAttribution
 		task_lists?: [string]: #CollectionAttribution
 	})
 }
@@ -74,7 +74,7 @@ let connectionCommon = {
 
 #GoogleSettings: close({
 	connections!: {
-		[string]:                   #GoogleConnection
+		[string]:                            #GoogleConnection
 		[!~"^[A-Za-z0-9][A-Za-z0-9._:-]*$"]: _|_("invalid connection ID")
 	}
 	lookahead_days!:          int & >=1 & <=366
@@ -127,7 +127,7 @@ let connectionCommon = {
 		label: "Google demo"
 		mode:  "demo"
 		calendars: mode: "defaults"
-		tasks: mode: "all"
+		tasks: mode:     "all"
 	}
 }
 
@@ -187,8 +187,9 @@ let calendarEventCommon = {
 	start: #AllDayBoundary
 	end:   #AllDayBoundary
 }) | close(calendarEventCommon & {
-	start: #TimedBoundary
-	end:   #TimedBoundary
+	start:               #TimedBoundary
+	end:                 #TimedBoundary
+	endTimeUnspecified?: bool
 })
 
 #TaskList: close({

@@ -37,17 +37,18 @@ import "time"
 }
 
 #MapperCalendarEvent: {
-	id?:                string
-	recurringEventId?:  string
-	originalStartTime?: #MapperEventBoundary
-	summary?:           string
-	description?:       string
-	visibility?:        string
-	status?:            string
-	location?:          string
-	htmlLink?:          string
-	start?:             #MapperEventBoundary
-	end?:               #MapperEventBoundary
+	id?:                 string
+	recurringEventId?:   string
+	originalStartTime?:  #MapperEventBoundary
+	summary?:            string
+	description?:        string
+	visibility?:         string
+	status?:             string
+	location?:           string
+	htmlLink?:           string
+	start?:              #MapperEventBoundary
+	end?:                #MapperEventBoundary
+	endTimeUnspecified?: bool
 	attendees?: [...#MapperAttendee]
 	updated?: string
 	etag?:    string
@@ -211,7 +212,14 @@ import "time"
 		}
 	}
 	_startsMatch: true & (time.Parse(time.RFC3339, C.input.resource.start.dateTime) == time.Parse(time.RFC3339, C.outcome.entry.timing.starts_at))
-	_endsMatch:   true & (time.Parse(time.RFC3339, C.input.resource.end.dateTime) == time.Parse(time.RFC3339, C.outcome.entry.timing.ends_at))
+	// Optional fields do not participate in the iteration unless supplied.
+	_unspecified: [for key, value in C.input.resource if key == "endTimeUnspecified" if value == true {value}]
+	if len(_unspecified) == 0 {
+		_endsMatch: true & (time.Parse(time.RFC3339, C.input.resource.end.dateTime) == time.Parse(time.RFC3339, C.outcome.entry.timing.ends_at))
+	}
+	if len(_unspecified) == 1 {
+		_endsMatch: true & (time.Parse(time.RFC3339, C.input.resource.start.dateTime) == time.Parse(time.RFC3339, C.outcome.entry.timing.ends_at))
+	}
 }
 
 #CalendarIdentityCase: C=#CalendarMappingEnvelope & {
