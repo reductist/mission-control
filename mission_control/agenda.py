@@ -132,6 +132,8 @@ class AllDayTiming:
 
 @dataclass(frozen=True, slots=True)
 class TimedTiming:
+    """A timed event, or a single instant when both endpoints are equal."""
+
     starts_at: datetime
     ends_at: datetime
     kind: ClassVar[EventTimingKind] = EventTimingKind.TIMED
@@ -405,8 +407,8 @@ def _parse_event_timing(raw: Mapping[str, Any], path: str) -> EventTiming:
         case EventTimingKind.TIMED:
             starts_at = _parse_datetime(raw["starts_at"], f"{path}.starts_at")
             ends_at = _parse_datetime(raw["ends_at"], f"{path}.ends_at")
-            if ends_at <= starts_at:
-                raise AgendaContributionError(f"{path}: event must end after it starts")
+            if ends_at < starts_at:
+                raise AgendaContributionError(f"{path}: event must not end before it starts")
             return TimedTiming(starts_at, ends_at)
     raise AssertionError(f"unhandled event timing: {kind}")
 

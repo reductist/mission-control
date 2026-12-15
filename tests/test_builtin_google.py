@@ -171,6 +171,56 @@ def test_demo_sync_projects_events_tasks_details_and_independent_migration(tmp_p
     ) == 8
 
 
+@pytest.mark.parametrize(
+    ("end", "upstream_flags"),
+    [
+        ("2026-08-16T04:00:00Z", {}),
+        ("2026-08-16T01:00:00-04:00", {"endTimeUnspecified": True}),
+    ],
+    ids=("same-instant", "unspecified-compatibility-end"),
+)
+def test_start_only_event_does_not_stall_calendar_refresh(
+    tmp_path, monkeypatch, end, upstream_flags
+):
+    original_events = FixtureGoogleClient.events
+
+    def events(self, calendar_id, *, starts_at, ends_at):
+        rows = original_events(self, calendar_id, starts_at=starts_at, ends_at=ends_at)
+        if not any(row.get("summary") == "Museum appointment" for row in rows):
+            return rows
+        return [
+            *rows,
+            {
+                "id": "start-only",
+                "summary": "Start-only appointment",
+                "status": "confirmed",
+                "start": {"dateTime": "2026-08-16T00:00:00-04:00"},
+                "end": {"dateTime": end},
+                **upstream_flags,
+            },
+        ]
+
+    monkeypatch.setattr(FixtureGoogleClient, "events", events)
+    database = Database(tmp_path / "mission-control.db")
+    app = MissionControlApplication(database, builtin_plugins=google_plugins())
+    agenda = {item["title"]: item for item in app.dashboard()["agenda"]}
+
+    assert "Museum appointment" in agenda
+    point = agenda["Start-only appointment"]
+    assert point["timing"] == {
+        "kind": "timed",
+        "starts_at": "2026-08-16T00:00:00-04:00",
+        "ends_at": "2026-08-16T00:00:00-04:00",
+    }
+    detail = app.entity_detail(
+        "google-calendar", "calendar-event", point["source"]["entity_id"]
+    )
+    assert next(a["value"] for a in detail["attributes"] if a["key"] == "when") == (
+        "2026-08-16T00:00:00-04:00"
+    )
+    assert app.health()["plugins"][0]["state"] == "ready"
+
+
 def test_two_connections_with_overlapping_remote_ids_remain_distinct(tmp_path) -> None:
     catalog = AttributionCatalog.from_workspace(
         {
