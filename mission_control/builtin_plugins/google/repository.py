@@ -745,7 +745,10 @@ def _timing_label(item: GoogleEntry) -> str:
             return f"{item.occurs_on.isoformat()} through {last_day.isoformat()}"
         return item.occurs_on.isoformat()
     if item.timing_kind == "timed":
-        return f"{_required(item.starts_at).isoformat()} to {_required(item.ends_at).isoformat()}"
+        start, end = _required(item.starts_at), _required(item.ends_at)
+        if start == end:
+            return start.isoformat()
+        return f"{start.isoformat()} to {end.isoformat()}"
     if item.due_on is not None:
         return f"Due {item.due_on.isoformat()}"
     return "Anytime"

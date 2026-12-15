@@ -70,6 +70,7 @@ import attributionSchema "mission-control.dev/schema/attribution"
 	ends_before?: #Date
 })
 
+// Equal endpoints represent a point event; a reversed interval is invalid.
 #Timed: close({
 	kind!:      "timed"
 	starts_at!: #Timestamp

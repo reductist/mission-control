@@ -224,8 +224,8 @@ def test_query_and_occurrence_windows_must_move_forward():
 
     document = contribution_document()
     event = document["entries"][2]  # type: ignore[index]
-    event["timing"]["ends_at"] = "2026-08-01T09:00:00-04:00"  # type: ignore[index]
-    with pytest.raises(AgendaContributionError, match="event must end after"):
+    event["timing"]["ends_at"] = "2026-08-01T08:59:00-04:00"  # type: ignore[index]
+    with pytest.raises(AgendaContributionError, match="event must not end before"):
         parse_agenda_contribution(document)
 
 

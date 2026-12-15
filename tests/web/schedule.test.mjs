@@ -32,7 +32,7 @@ const context = {
 context.globalThis = context;
 vm.createContext(context);
 vm.runInContext(
-  `${source}\n;globalThis.scheduleTest = { deadlineForTaskFields, buildTaskDeadline, matchesTags, entryTags, taskDeadlineLabel, calendarEntryIntersectsDay, calendarRange, civilDateValue, compareScheduleEntries, dateKeyInTimeZone, entryAccentToken, entryProvenance, escapeHtml, householdEntries, safeDetailHref, setDashboard(value) { dashboard = value; }, shiftCivilDate };`,
+  `${source}\n;globalThis.scheduleTest = { deadlineForTaskFields, buildTaskDeadline, matchesTags, entryTags, taskDeadlineLabel, calendarEntryIntersectsDay, scheduleTimingLabel, timingLabel, formatTime, calendarRange, civilDateValue, compareScheduleEntries, dateKeyInTimeZone, entryAccentToken, entryProvenance, escapeHtml, householdEntries, safeDetailHref, setDashboard(value) { dashboard = value; }, shiftCivilDate };`,
   context,
 );
 
@@ -322,6 +322,21 @@ test("timed events use half-open local-day intersections", () => {
   assert.equal(scheduleTest.calendarEntryIntersectsDay(endingAtMidnight, "2026-08-15", "America/New_York"), true);
   assert.equal(scheduleTest.calendarEntryIntersectsDay(endingAtMidnight, "2026-08-16", "America/New_York"), false);
   assert.equal(scheduleTest.calendarEntryIntersectsDay(crossingMidnight, "2026-08-16", "America/New_York"), true);
+});
+
+test("a timed point at midnight appears on its local day with a single time", () => {
+  const timing = {
+    kind: "timed",
+    starts_at: "2026-08-16T00:00:00-04:00",
+    ends_at: "2026-08-16T04:00:00Z",
+  };
+  const entry = { kind: "event", timing };
+  assert.equal(scheduleTest.calendarEntryIntersectsDay(entry, "2026-08-15", "America/New_York"), false);
+  assert.equal(scheduleTest.calendarEntryIntersectsDay(entry, "2026-08-16", "America/New_York"), true);
+  assert.equal(scheduleTest.calendarEntryIntersectsDay(entry, "2026-08-17", "America/New_York"), false);
+  assert.equal(scheduleTest.scheduleTimingLabel(entry), scheduleTest.formatTime(timing.starts_at));
+  assert.doesNotMatch(scheduleTest.timingLabel(timing), / to /);
+  assert.equal(scheduleTest.calendarEntryIntersectsDay({ timing: { ...timing, kind: "window" } }, "2026-08-16", "America/New_York"), false);
 });
 
 test("due dates remain civil while due instants use the viewer timezone", () => {

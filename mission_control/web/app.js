@@ -741,8 +741,9 @@ function calendarEntryIntersectsDay(entry, day, timeZone) {
   if (timing.kind === "timed" || timing.kind === "window") {
     const start = new Date(timing.starts_at).valueOf();
     const end = new Date(timing.ends_at).valueOf();
-    if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return false;
+    if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) return false;
     const first = dateKeyInTimeZone(timing.starts_at, timeZone);
+    if (end === start) return timing.kind === "timed" && first === day;
     const last = dateKeyInTimeZone(new Date(end - 1).toISOString(), timeZone);
     return first <= day && day <= last;
   }
@@ -964,12 +965,17 @@ function scheduleTimingLabel(entry) {
     return "All day";
   }
   if (timing.kind === "timed") {
-    return `${formatTime(timing.starts_at)}–${formatTime(timing.ends_at)}`;
+    const start = formatTime(timing.starts_at);
+    return isPointEvent(timing) ? start : `${start}–${formatTime(timing.ends_at)}`;
   }
   if (timing.kind === "due-on") return "Due";
   if (timing.kind === "due-at") return `Due ${formatTime(timing.due_at)}`;
   if (timing.kind === "window") return `${formatDateTime(timing.starts_at)}–${formatDateTime(timing.ends_at)}`;
   return "Anytime";
+}
+
+function isPointEvent(timing) {
+  return Date.parse(timing.starts_at) === Date.parse(timing.ends_at);
 }
 
 function formatTime(value) {
@@ -2023,7 +2029,10 @@ function timingLabel(timing) {
   if (timing.kind === "due-at") return `Due ${formatDateTime(timing.due_at)}`;
   if (timing.kind === "window") return `${timing.starts_at.slice(0, 10)} to ${timing.ends_at.slice(0, 10)}`;
   if (timing.kind === "all-day") return scheduleTimingLabel({ timing });
-  if (timing.kind === "timed") return `${formatDateTime(timing.starts_at)} to ${formatDateTime(timing.ends_at)}`;
+  if (timing.kind === "timed") {
+    const start = formatDateTime(timing.starts_at);
+    return isPointEvent(timing) ? start : `${start} to ${formatDateTime(timing.ends_at)}`;
+  }
   return timing.kind;
 }
 

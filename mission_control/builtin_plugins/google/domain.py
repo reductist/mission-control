@@ -148,8 +148,12 @@ def calendar_event(
     else:
         starts_at = _datetime(start.get("dateTime"), "event.start.dateTime")
         ends_at = _datetime(end.get("dateTime"), "event.end.dateTime")
-        if ends_at <= starts_at:
-            raise GoogleResourceError("event: timed end must be after start")
+        if ends_at < starts_at:
+            raise GoogleResourceError("event: timed end must not precede start")
+        # Google can supply an end for compatibility even when only the start is
+        # known. Equal endpoints represent a point event without a made-up duration.
+        if document.get("endTimeUnspecified") is True or ends_at == starts_at:
+            ends_at = starts_at
         timing_kind = "timed"
 
     return GoogleEntry(
