@@ -3240,6 +3240,23 @@ document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") refresh();
 });
 
+function formatSyncBytes(value) {
+  if (value == null || !Number.isFinite(value) || value < 0) return "—";
+  const units = ["B", "KB", "MB", "GB", "TB", "PB"];
+  let scaled = value;
+  let unit = 0;
+  while (unit < units.length - 1 && scaled >= 1000) {
+    scaled /= 1000;
+    unit++;
+  }
+  // Do not display 1,000 KB for a value that rounds to 1 MB.
+  if (unit > 0 && unit < units.length - 1 && Math.round(scaled * 10) >= 10000) {
+    scaled /= 1000;
+    unit++;
+  }
+  return `${new Intl.NumberFormat(undefined, {maximumFractionDigits: unit ? 1 : 0}).format(scaled)} ${units[unit]}`;
+}
+
 function renderSyncMetrics() {
   const metrics = syncMetrics;
   const number = value => value == null ? "—" : Number(value).toLocaleString();
@@ -3261,6 +3278,7 @@ function renderSyncMetrics() {
   app.innerHTML = `<section class="panel"><div class="panel-header"><h2>Sync sources</h2><span>Sampled ${escapeHtml(date(metrics.generated_at))}</span></div>
     ${metrics.status === "stale" ? '<p class="sync-banner">Collector data is stale. Counts below are last observed, not live.</p>' : ''}
     <p class="muted-copy">File counts are current receipts per source, not unique photos or restored backups. Camera contact is an observed successful SSH login, not proof of a completed sync. No recent new files may simply mean idle.</p>
-    <div class="sync-cards">${metrics.sources.map(source => `<article class="sync-card"><div class="sync-card-title"><h3>${escapeHtml(source.label)}</h3>${badge(source.status)}</div><p class="sync-total">${number(source.files)} <small>files received</small></p><dl><dt>Bytes</dt><dd>${number(source.bytes)}</dd><dt>Partial files</dt><dd>${number(source.partials)}</dd><dt>Last receipt</dt><dd>${escapeHtml(date(source.last_success))}</dd><dt>Last contact</dt><dd>${escapeHtml(date(source.last_attempt))}</dd>${source.expected == null ? "" : `<dt>Verified</dt><dd>${number(source.verified)} / ${number(source.expected)}</dd>`}</dl>${trend(source)}</article>`).join("")}</div></section>
+    ${metrics.sources.some(source => source.id.endsWith("-accepted")) ? '<p class="muted-copy">Archived originals are finalized files copied into the server’s immutable archive, not locked phone photos or proof of a Restic backup.</p>' : ""}
+    <div class="sync-cards">${metrics.sources.map(source => `<article class="sync-card"><div class="sync-card-title"><h3>${escapeHtml(source.label)}</h3>${badge(source.status)}</div><p class="sync-total">${number(source.files)} <small>files received</small></p><dl><dt>Size</dt><dd${source.bytes == null ? "" : ` title="${escapeHtml(number(source.bytes))} bytes"` }>${formatSyncBytes(source.bytes)}</dd><dt>Partial files</dt><dd>${number(source.partials)}</dd><dt>Last receipt</dt><dd>${escapeHtml(date(source.last_success))}</dd><dt>Last contact</dt><dd>${escapeHtml(date(source.last_attempt))}</dd>${source.expected == null ? "" : `<dt>Verified</dt><dd>${number(source.verified)} / ${number(source.expected)}</dd>`}</dl>${trend(source)}</article>`).join("")}</div></section>
     <section class="panel"><div class="panel-header"><h2>Job health</h2></div><div class="sync-cards">${metrics.jobs.map(job => `<article class="sync-card"><div class="sync-card-title"><h3>${escapeHtml(job.label)}</h3>${badge(job.status)}</div><dl><dt>Last successful</dt><dd>${escapeHtml(date(job.last_success))}</dd><dt>Last attempt</dt><dd>${escapeHtml(date(job.last_attempt))}</dd></dl></article>`).join("")}</div></section>`;
 }
