@@ -1187,7 +1187,7 @@ kbd {
 .sync-card { border: 1px solid var(--line, #41454a); border-radius: .4rem; padding: .8rem; min-width: 0; }
 .sync-card-title { display: flex; align-items: center; gap: .6rem; justify-content: space-between; }
 .sync-card-title h3 { margin: 0; font-size: 1rem; }
-.sync-state { border: 1px solid currentColor; border-radius: .25rem; font-size: .75rem; padding: .14rem .35rem; white-space: nowrap; }
+.sync-state { border: 1px solid currentColor; border-radius: .25rem; font-size: .75rem; padding: .14rem .35rem; white-space: normal; text-align: center; }
 .sync-state-ok { color: #8ec07c; }
 .sync-state-error, .sync-banner { color: #fb8077; }
 .sync-state-running, .sync-state-unknown, .sync-state-never-seen { color: #e5ba73; }

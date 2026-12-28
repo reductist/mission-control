@@ -128,3 +128,23 @@ def test_prometheus_stale_and_nonexported_legacy_rows(tmp_path):
     doc["sources"][1]["metric_id"]='invalid"label'
     path.write_text(json.dumps(doc))
     assert read_sync_metrics(path)["status"]=="unavailable"
+
+
+
+def test_successful_scrapes_do_not_refresh_frozen_observation(tmp_path):
+    path=tmp_path/"metrics.json"
+    observed=datetime.now(UTC)-timedelta(hours=2)
+    doc=fixture(observed)
+    doc["sources"][0]["metric_id"]="camera-1"
+    path.write_text(json.dumps(doc))
+    app=MissionControlApplication(Database(tmp_path/"mc.db"), sync_metrics_path=path)
+    from urllib.request import urlopen
+    with running_server(app) as base:
+        for _ in range(2):
+            with urlopen(f"{base}/metrics") as response:
+                assert response.status==200
+                text=response.read().decode()
+            assert 'mission_control_sync_projection_status{state="stale"} 1' in text
+            assert 'mission_control_sync_projection_status{state="ok"} 0' in text
+            assert f"mission_control_sync_projection_timestamp_seconds {observed.timestamp()}" in text
+            assert f'mission_control_sync_source_last_success_timestamp_seconds{{source="camera-1"}} {observed.timestamp()}' in text

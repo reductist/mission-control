@@ -36,8 +36,8 @@ test("decimal byte size formatting uses readable units and rounds at boundaries"
 test("sync card displays rounded size with exact byte tooltip", () => {
   const html = syncTest.render({status:"ok", generated_at:"2026-12-28T21:00:00Z",
     sources:[{id:"camera-a",label:"Camera A",status:"idle",files:12,bytes:16702955362},
-      {id:"camera-b",label:"Camera B",status:"never-seen",files:0,bytes:0},
-      {id:"camera-c",label:"Camera C",status:"unknown",files:null,bytes:null},
+      {id:"b-camera",label:"Camera B",status:"never-seen",files:0,bytes:0},
+      {id:"c-camera",label:"Camera C",status:"unknown",files:null,bytes:null},
       {id:"pat-accepted",label:"Pat archived originals",status:"idle",files:3,bytes:null}],
     history:[], jobs:[]});
   assert.match(html, /title="16,702,955,362 bytes">16\.7 GB<\/dd>/);
@@ -46,5 +46,7 @@ test("sync card displays rounded size with exact byte tooltip", () => {
   assert.match(html, /immutable archive, not locked phone photos or proof of a Restic backup/);
   assert.match(html, /<details class="sync-info"><summary aria-label="About sync metrics"/);
   assert.match(html, /class="sync-info-content"/);
+  assert.match(html, /Waiting for first upload/);
+  assert.match(html, /Not checked recently/);
   assert.doesNotMatch(html, /<p class="muted-copy">File counts are current receipts/);
 });

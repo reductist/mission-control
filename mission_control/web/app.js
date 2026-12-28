@@ -3262,7 +3262,11 @@ function renderSyncMetrics() {
   const number = value => value == null ? "—" : Number(value).toLocaleString();
   const date = value => value ? new Date(value).toLocaleString() : "Unknown";
   const labels = {ok: "OK", idle: "Idle", "never-seen": "Never seen", error: "Error", unknown: "Unknown", running: "Running"};
-  const badge = state => `<span class="sync-state sync-state-${escapeHtml(state)}">${escapeHtml(labels[state] || state)}</span>`;
+  const badge = (state, camera = false) => {
+    const label = camera && state === "never-seen" ? "Waiting for first upload"
+      : camera && state === "unknown" ? "Not checked recently" : labels[state] || state;
+    return `<span class="sync-state sync-state-${escapeHtml(state)}">${escapeHtml(label)}</span>`;
+  };
   if (!metrics.sources) {
     app.innerHTML = `<section class="panel"><div class="panel-header"><h2>Sync metrics</h2></div><p class="empty">${metrics.status === "disabled" ? "No sync metrics source configured." : "Metrics unavailable. This is not confirmation of a successful sync."}</p></section>`;
     return;
@@ -3285,6 +3289,6 @@ function renderSyncMetrics() {
   }
   app.innerHTML = `<section class="panel sync-source-panel"><div class="panel-header"><h2>Sync sources</h2><div class="sync-header-meta"><span>Sampled ${escapeHtml(date(metrics.generated_at))}</span><details class="sync-info"><summary aria-label="About sync metrics" title="${escapeHtml(notes.join(" "))}"><span aria-hidden="true">ⓘ</span></summary><div class="sync-info-content">${notes.map(note => `<p>${escapeHtml(note)}</p>`).join("")}</div></details></div></div>
     ${metrics.status === "stale" ? '<p class="sync-banner">Collector data is stale. Counts below are last observed, not live.</p>' : ''}
-    <div class="sync-cards">${metrics.sources.map(source => `<article class="sync-card"><div class="sync-card-title"><h3>${escapeHtml(source.label)}</h3>${badge(source.status)}</div><p class="sync-total">${number(source.files)} <small>files received</small></p><dl><dt>Size</dt><dd${source.bytes == null ? "" : ` title="${escapeHtml(number(source.bytes))} bytes"` }>${formatSyncBytes(source.bytes)}</dd><dt>Partial files</dt><dd>${number(source.partials)}</dd><dt>Last receipt</dt><dd>${escapeHtml(date(source.last_success))}</dd><dt>Last contact</dt><dd>${escapeHtml(date(source.last_attempt))}</dd>${source.expected == null ? "" : `<dt>Verified</dt><dd>${number(source.verified)} / ${number(source.expected)}</dd>`}</dl>${trend(source)}</article>`).join("")}</div></section>
+    <div class="sync-cards">${metrics.sources.map(source => `<article class="sync-card"><div class="sync-card-title"><h3>${escapeHtml(source.label)}</h3>${badge(source.status, source.id.endsWith("-camera"))}</div><p class="sync-total">${number(source.files)} <small>files received</small></p><dl><dt>Size</dt><dd${source.bytes == null ? "" : ` title="${escapeHtml(number(source.bytes))} bytes"` }>${formatSyncBytes(source.bytes)}</dd><dt>Partial files</dt><dd>${number(source.partials)}</dd><dt>Last receipt</dt><dd>${escapeHtml(date(source.last_success))}</dd><dt>Last contact</dt><dd>${escapeHtml(date(source.last_attempt))}</dd>${source.expected == null ? "" : `<dt>Verified</dt><dd>${number(source.verified)} / ${number(source.expected)}</dd>`}</dl>${trend(source)}</article>`).join("")}</div></section>
     <section class="panel"><div class="panel-header"><h2>Job health</h2></div><div class="sync-cards">${metrics.jobs.map(job => `<article class="sync-card"><div class="sync-card-title"><h3>${escapeHtml(job.label)}</h3>${badge(job.status)}</div><dl><dt>Last successful</dt><dd>${escapeHtml(date(job.last_success))}</dd><dt>Last attempt</dt><dd>${escapeHtml(date(job.last_attempt))}</dd></dl></article>`).join("")}</div></section>`;
 }
