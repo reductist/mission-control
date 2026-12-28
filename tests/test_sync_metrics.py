@@ -3,7 +3,7 @@ import json
 
 from mission_control.database import Database
 from mission_control.server import MissionControlApplication
-from mission_control.sync_metrics import read_sync_metrics, SCHEMA
+from mission_control.sync_metrics import prometheus_sync_metrics, read_sync_metrics, SCHEMA
 from test_server import running_server, request_json
 
 
@@ -69,3 +69,62 @@ def test_invalid_counts_and_duplicate_source(tmp_path):
     doc["sources"][1]["id"] = doc["sources"][0]["id"]
     path.write_text(json.dumps(doc))
     assert read_sync_metrics(path) == {"status": "unavailable"}
+
+
+
+def test_prometheus_metrics_endpoint(tmp_path):
+    from urllib.request import urlopen
+
+    path=tmp_path/"metrics.json"
+    now=datetime.now(UTC)
+    doc=fixture(now)
+    doc["sources"][0].update(metric_id="camera-1", id="private-person-camera", label="Private Person Camera", bytes=16702955362)
+    doc["sources"][1].update(metric_id="camera-2", files=0, bytes=None)
+    for sample in doc["history"]:
+        sample["files"]["private-person-camera"]=sample["files"].pop("camera-a")
+    doc["jobs"][0].update(metric_id="backup-1")
+    path.write_text(json.dumps(doc))
+    app=MissionControlApplication(Database(tmp_path/"mc.db"), sync_metrics_path=path)
+    with running_server(app) as base:
+        with urlopen(f"{base}/metrics") as response:
+            assert response.status==200
+            assert response.headers["Content-Type"]=="text/plain; version=0.0.4; charset=utf-8"
+            text=response.read().decode()
+        assert text.endswith("\n")
+        assert "# HELP mission_control_sync_source_files " in text
+        assert "# TYPE mission_control_sync_source_files gauge" in text
+        assert 'mission_control_sync_source_files{source="camera-1"} 3' in text
+        assert 'mission_control_sync_source_bytes{source="camera-1"} 16702955362' in text
+        assert 'mission_control_sync_source_files{source="camera-2"} 0' in text
+        assert 'mission_control_sync_source_bytes{source="camera-2"}' not in text
+        assert 'mission_control_sync_source_value_known{source="camera-2",field="bytes"} 0' in text
+        assert 'mission_control_sync_source_value_known{source="camera-2",field="files"} 1' in text
+        assert 'mission_control_sync_job_status{job="backup-1",state="error"} 1' in text
+        assert f'mission_control_sync_projection_timestamp_seconds {now.timestamp()}' in text
+        for private in ("Private Person", "private-person-camera", "camera-b", "never expose this field"):
+            assert private not in text
+        assert "NaN" not in text and "+Inf" not in text
+        path.unlink()
+        with urlopen(f"{base}/metrics") as response:
+            absent=response.read().decode()
+        assert 'mission_control_sync_projection_status{state="unavailable"} 1' in absent
+        assert "mission_control_sync_source_files" not in absent
+
+
+def test_prometheus_stale_and_nonexported_legacy_rows(tmp_path):
+    path=tmp_path/"metrics.json"
+    now=datetime.now(UTC)
+    doc=fixture(now-timedelta(hours=1))
+    doc["sources"][0]["metric_id"]="source-1"
+    path.write_text(json.dumps(doc))
+    text=prometheus_sync_metrics(read_sync_metrics(path, now=now))
+    assert 'mission_control_sync_projection_status{state="stale"} 1' in text
+    assert 'mission_control_sync_source_files{source="source-1"} 3' in text
+    assert "camera-b" not in text and "Camera B" not in text
+    assert 'mission_control_sync_projection_status{state="disabled"} 1' in prometheus_sync_metrics(read_sync_metrics(None))
+    doc["sources"][1]["metric_id"]="source-1"
+    path.write_text(json.dumps(doc))
+    assert read_sync_metrics(path)["status"]=="unavailable"
+    doc["sources"][1]["metric_id"]='invalid"label'
+    path.write_text(json.dumps(doc))
+    assert read_sync_metrics(path)["status"]=="unavailable"

@@ -30,3 +30,38 @@ Collector scheduling, OS/service checks, and privacy boundaries belong to the
 deployment repository. Reasonable idle/unknown states must not be presented
 as confirmed sync success or failure. This v1 represents file counts; future
 job types may extend the contract separately.
+
+
+## Prometheus exposition
+
+`GET /metrics` exposes the current validated projection in standard
+Prometheus text exposition format 0.0.4; JSON chart history stays internal
+at `/api/sync-metrics`. The endpoint inherits Mission Control's same network
+exposure boundary. It is read-only and does not trigger collection or jobs.
+No Prometheus server or remote push is required.
+
+Export rows opt in with an optional `metric_id`, a stable non-personal
+machine key (unique across sources and jobs, lowercase hyphenated ID).
+For example, use `camera-1`, `camera-2`, `takeout-1`, `restore-1`;
+do not use names, filenames, usernames, IP addresses or paths. Display
+labels and internal UI IDs are never emitted. Rows without a metric ID
+are not exported, so older local projections remain usable without
+leaking their labels. The deployment owns this stable mapping.
+
+All series are gauges, including current receipt counts (which may decrease);
+there is no history or invented monotonic counter. The
+`mission_control_sync_projection_status{state="ok|stale|unavailable|disabled"}`
+series is one-hot; `mission_control_sync_projection_timestamp_seconds`
+is the Unix time of the last validated projection. When stale, known values
+are last observed, not live. Disabled/unavailable projections emit only
+the projection-state family. For example, a freshness-aware scrape query
+can require the "ok" projection-state gauge to be 1.
+
+Per-source families include `mission_control_sync_source_files`,
+`_bytes`, `_partial_files`, `_verified_files`, `_expected_files`,
+`_last_success_timestamp_seconds`, `_last_attempt_timestamp_seconds`;
+per-job families have `mission_control_sync_job_last_success_timestamp_seconds`
+and `_last_attempt_timestamp_seconds`. `_source_status` / `_job_status`
+are one-hot observed states. Unknown measurements are omitted and their
+`_source_value_known` / `_job_value_known` gauge is zero; actual zero is
+known and exported as zero. All timestamp gauges use Unix seconds.

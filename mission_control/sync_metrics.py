@@ -52,6 +52,7 @@ def project(document):
     if not isinstance(history, list) or len(history) > MAX_SAMPLES:
         raise ValueError("history count")
     ids = set()
+    metric_ids = set()
 
     def row(item, *, source):
         if not isinstance(item, dict):
@@ -63,6 +64,12 @@ def project(document):
             raise ValueError("invalid label or status")
         ids.add(key)
         result = {"id": key, "label": label, "status": state}
+        metric_id = item.get("metric_id")
+        if metric_id is not None:
+            if not isinstance(metric_id, str) or not ID.fullmatch(metric_id) or metric_id in metric_ids:
+                raise ValueError("invalid/duplicate anonymous metric ID")
+            metric_ids.add(metric_id)
+            result["metric_id"] = metric_id
         for field in ("last_success", "last_attempt"):
             dt = timestamp(item.get(field))
             result[field] = dt.isoformat() if dt else None
@@ -106,3 +113,65 @@ def read_sync_metrics(path: Path | None, *, now=None):
         return {"status": "stale" if age > STALE_SECONDS else "ok", **result}
     except (OSError, ValueError, TypeError, OverflowError):
         return {"status": "unavailable"}
+
+
+def prometheus_sync_metrics(projection):
+    """Prometheus 0.0.4; expose only validated anonymous metric IDs, not UI labels."""
+    lines = []
+
+    def family(name, help_text, samples):
+        if not samples:
+            return
+        full = "mission_control_sync_" + name
+        lines.extend((f"# HELP {full} {help_text}", f"# TYPE {full} gauge"))
+        for labels, value in samples:
+            label_text = ",".join(f'{k}="{v}"' for k, v in labels.items())
+            suffix = "{" + label_text + "}" if labels else ""
+            lines.append(f"{full}{suffix} {value}")
+
+    status = projection["status"]
+    family("projection_status", "Current state of the metrics projection (one-hot).",
+           [({"state": state}, int(status == state)) for state in ("ok", "stale", "unavailable", "disabled")])
+    if status not in {"ok", "stale"}:
+        return "\n".join(lines) + "\n"
+    family("projection_timestamp_seconds", "Unix time of the last collected projection.",
+           [({}, timestamp(projection["generated_at"]).timestamp())])
+
+    def rows(kind):
+        return [row for row in projection[kind] if row.get("metric_id")]
+
+    sources = rows("sources")
+    jobs = rows("jobs")
+    source_fields = {
+        "files": ("files", "Current number of finalized files received from this source."),
+        "bytes": ("bytes", "Current number of bytes received from this source."),
+        "partials": ("partial_files", "Current number of incomplete or partial files."),
+        "verified": ("verified_files", "Current number of independently verified files."),
+        "expected": ("expected_files", "Expected file count when known."),
+        "last_success": ("last_success_timestamp_seconds", "Unix time of the latest successful source observation."),
+        "last_attempt": ("last_attempt_timestamp_seconds", "Unix time of the latest source attempt or contact."),
+    }
+    job_fields = {
+        "last_success": ("last_success_timestamp_seconds", "Unix time of the last successful job."),
+        "last_attempt": ("last_attempt_timestamp_seconds", "Unix time of the latest job attempt."),
+    }
+
+    for kind, current, fields in (("source", sources, source_fields), ("job", jobs, job_fields)):
+        family(kind + "_status", f"Current observed {kind} state (one-hot).",
+               [({kind: row["metric_id"], "state": state}, int(row["status"] == state))
+                for row in current for state in sorted(STATES)])
+        family(kind + "_value_known", f"Whether this {kind} measurement is known (one means known).",
+               [({kind: row["metric_id"], "field": exposed}, int(row[field] is not None))
+                for row in current for field, (exposed, _) in fields.items()])
+        for field, (exposed, help_text) in fields.items():
+            samples = []
+            for row in current:
+                value = row[field]
+                if value is None:
+                    continue
+                if field in {"last_success", "last_attempt"}:
+                    value = timestamp(value).timestamp()
+                samples.append(({kind: row["metric_id"]}, value))
+            family(kind + "_" + exposed, help_text, samples)
+
+    return "\n".join(lines) + "\n"

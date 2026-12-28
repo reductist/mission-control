@@ -44,4 +44,7 @@ test("sync card displays rounded size with exact byte tooltip", () => {
   assert.match(html, /title="0 bytes">0 B<\/dd>/);
   assert.match(html, /<dt>Size<\/dt><dd>—<\/dd>/);
   assert.match(html, /immutable archive, not locked phone photos or proof of a Restic backup/);
+  assert.match(html, /<details class="sync-info"><summary aria-label="About sync metrics"/);
+  assert.match(html, /class="sync-info-content"/);
+  assert.doesNotMatch(html, /<p class="muted-copy">File counts are current receipts/);
 });

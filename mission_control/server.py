@@ -87,7 +87,7 @@ from mission_control.tasks import (
     UnfinishedChildrenError,
 )
 from mission_control.task_metadata import TASK_TAG_CATALOG, validate_task_request
-from mission_control.sync_metrics import read_sync_metrics
+from mission_control.sync_metrics import prometheus_sync_metrics, read_sync_metrics
 
 MAX_REQUEST_BYTES = 64 * 1024
 _TASK_PATH = re.compile(r"^/api/tasks/([^/]+)$")
@@ -730,6 +730,14 @@ def _handler_for(application: MissionControlApplication):
                 self._send_json(
                     HTTPStatus.OK,
                     application.health(),
+                )
+                return
+            if path == "/metrics":
+                projection = read_sync_metrics(application.sync_metrics_path)
+                self._send_bytes(
+                    HTTPStatus.OK,
+                    prometheus_sync_metrics(projection).encode("utf-8"),
+                    "text/plain; version=0.0.4; charset=utf-8",
                 )
                 return
             if path == "/api/sync-metrics":

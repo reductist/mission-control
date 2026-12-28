@@ -3275,10 +3275,16 @@ function renderSyncMetrics() {
     const points = samples.map(item => `${(4 + (item.t-begin)/span*292).toFixed(1)},${(70-item.n/max*62).toFixed(1)}`).join(" ");
     return `<svg class="sync-trend" viewBox="0 0 300 75" role="img" aria-label="Observed file count trend"><path d="M4 70H296" class="sync-grid"/><polyline points="${points}" class="sync-line"/></svg><div class="sync-trend-label"><span>${escapeHtml(date(new Date(begin).toISOString()))}</span><span>${number(samples.at(-1).n)} files</span></div>`;
   };
-  app.innerHTML = `<section class="panel"><div class="panel-header"><h2>Sync sources</h2><span>Sampled ${escapeHtml(date(metrics.generated_at))}</span></div>
+  const notes = [
+    "File counts are current receipts per source, not unique photos or restored backups.",
+    "Camera contact is an observed successful SSH login, not proof of a completed sync.",
+    "No recent new files may simply mean idle.",
+  ];
+  if (metrics.sources.some(source => source.id.endsWith("-accepted"))) {
+    notes.push("Archived originals are finalized files copied into the server’s immutable archive, not locked phone photos or proof of a Restic backup.");
+  }
+  app.innerHTML = `<section class="panel sync-source-panel"><div class="panel-header"><h2>Sync sources</h2><div class="sync-header-meta"><span>Sampled ${escapeHtml(date(metrics.generated_at))}</span><details class="sync-info"><summary aria-label="About sync metrics" title="${escapeHtml(notes.join(" "))}"><span aria-hidden="true">ⓘ</span></summary><div class="sync-info-content">${notes.map(note => `<p>${escapeHtml(note)}</p>`).join("")}</div></details></div></div>
     ${metrics.status === "stale" ? '<p class="sync-banner">Collector data is stale. Counts below are last observed, not live.</p>' : ''}
-    <p class="muted-copy">File counts are current receipts per source, not unique photos or restored backups. Camera contact is an observed successful SSH login, not proof of a completed sync. No recent new files may simply mean idle.</p>
-    ${metrics.sources.some(source => source.id.endsWith("-accepted")) ? '<p class="muted-copy">Archived originals are finalized files copied into the server’s immutable archive, not locked phone photos or proof of a Restic backup.</p>' : ""}
     <div class="sync-cards">${metrics.sources.map(source => `<article class="sync-card"><div class="sync-card-title"><h3>${escapeHtml(source.label)}</h3>${badge(source.status)}</div><p class="sync-total">${number(source.files)} <small>files received</small></p><dl><dt>Size</dt><dd${source.bytes == null ? "" : ` title="${escapeHtml(number(source.bytes))} bytes"` }>${formatSyncBytes(source.bytes)}</dd><dt>Partial files</dt><dd>${number(source.partials)}</dd><dt>Last receipt</dt><dd>${escapeHtml(date(source.last_success))}</dd><dt>Last contact</dt><dd>${escapeHtml(date(source.last_attempt))}</dd>${source.expected == null ? "" : `<dt>Verified</dt><dd>${number(source.verified)} / ${number(source.expected)}</dd>`}</dl>${trend(source)}</article>`).join("")}</div></section>
     <section class="panel"><div class="panel-header"><h2>Job health</h2></div><div class="sync-cards">${metrics.jobs.map(job => `<article class="sync-card"><div class="sync-card-title"><h3>${escapeHtml(job.label)}</h3>${badge(job.status)}</div><dl><dt>Last successful</dt><dd>${escapeHtml(date(job.last_success))}</dd><dt>Last attempt</dt><dd>${escapeHtml(date(job.last_attempt))}</dd></dl></article>`).join("")}</div></section>`;
 }

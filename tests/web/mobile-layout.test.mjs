@@ -22,6 +22,7 @@ test("every workspace section remains represented by a touch button", () => {
     "house",
     "maintenance",
     "yard",
+    "sync",
     "history",
   ]);
   const mobileSections = [...html.matchAll(/class="mobile-section-tab(?: is-active)?" data-view="([^"]+)"/g)]

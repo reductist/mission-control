@@ -1201,3 +1201,13 @@ kbd {
 .sync-line { stroke: #8ec07c; stroke-width: 2; fill: none; }
 .sync-trend-label { display: flex; justify-content: space-between; gap: .5rem; font-size: .75rem; opacity: .8; }
 .sync-banner { border: 1px solid currentColor; padding: .6rem; }
+
+.sync-source-panel { overflow: visible; }
+.sync-header-meta { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; justify-content: flex-end; }
+.sync-info { position: relative; }
+.sync-info summary { cursor: pointer; list-style: none; font-size: 1.05rem; min-width: 44px; min-height: 44px; display: grid; place-items: center; }
+.sync-info summary span { font-size: 1.05rem; line-height: 1; letter-spacing: 0; color: var(--text); }
+.sync-info summary::-webkit-details-marker { display: none; }
+.sync-info summary:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.sync-info-content { position: absolute; z-index: 10; right: 0; top: 100%; width: min(22rem, 80vw); background: var(--panel, #242629); color: var(--text, #eee); border: 1px solid var(--line, #41454a); border-radius: .4rem; padding: .7rem; box-shadow: 0 8px 24px #0006; font-size: .83rem; }
+.sync-info-content p { margin: .3rem 0; }
