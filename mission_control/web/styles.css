@@ -1181,3 +1181,33 @@ kbd {
 .request-history > summary { padding: 16px; cursor: pointer; color: var(--muted); font-weight: 600; }
 
 .request-id { display: block; margin-bottom: 6px; user-select: text; overflow-wrap: anywhere; }
+
+/* Aggregate sync metrics (read-only). */
+.sync-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr)); gap: .8rem; margin-top: .8rem; }
+.sync-card { border: 1px solid var(--line, #41454a); border-radius: .4rem; padding: .8rem; min-width: 0; }
+.sync-card-title { display: flex; align-items: center; gap: .6rem; justify-content: space-between; }
+.sync-card-title h3 { margin: 0; font-size: 1rem; }
+.sync-state { border: 1px solid currentColor; border-radius: .25rem; font-size: .75rem; padding: .14rem .35rem; white-space: normal; text-align: center; }
+.sync-state-ok { color: #8ec07c; }
+.sync-state-error, .sync-banner { color: #fb8077; }
+.sync-state-running, .sync-state-unknown, .sync-state-never-seen { color: #e5ba73; }
+.sync-card dl { display: grid; grid-template-columns: auto 1fr; gap: .3rem .8rem; font-size: .83rem; }
+.sync-card dt { opacity: .75; }
+.sync-card dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+.sync-total { font-size: 1.65rem; font-weight: 600; margin: .5rem 0; }
+.sync-total small { font-size: .8rem; font-weight: normal; }
+.sync-trend { width: 100%; display: block; }
+.sync-grid { stroke: currentColor; opacity: .25; fill: none; }
+.sync-line { stroke: #8ec07c; stroke-width: 2; fill: none; }
+.sync-trend-label { display: flex; justify-content: space-between; gap: .5rem; font-size: .75rem; opacity: .8; }
+.sync-banner { border: 1px solid currentColor; padding: .6rem; }
+
+.sync-source-panel { overflow: visible; }
+.sync-header-meta { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; justify-content: flex-end; }
+.sync-info { position: relative; }
+.sync-info summary { cursor: pointer; list-style: none; font-size: 1.05rem; min-width: 44px; min-height: 44px; display: grid; place-items: center; }
+.sync-info summary span { font-size: 1.05rem; line-height: 1; letter-spacing: 0; color: var(--text); }
+.sync-info summary::-webkit-details-marker { display: none; }
+.sync-info summary:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.sync-info-content { position: absolute; z-index: 10; right: 0; top: 100%; width: min(22rem, 80vw); background: var(--panel, #242629); color: var(--text, #eee); border: 1px solid var(--line, #41454a); border-radius: .4rem; padding: .7rem; box-shadow: 0 8px 24px #0006; font-size: .83rem; }
+.sync-info-content p { margin: .3rem 0; }

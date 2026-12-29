@@ -55,6 +55,10 @@ const viewCopy = {
     title: "Yard",
     description: "Seasonal maintenance and longer-term projects.",
   },
+  sync: {
+    eyebrow: "Local data operations", title: "Sync",
+    description: "Source receipts, sync history and backup health.",
+  },
   history: {
     eyebrow: "Completed work",
     title: "History",
@@ -63,6 +67,7 @@ const viewCopy = {
 };
 
 let dashboard = null;
+let syncMetrics = { status: "unavailable" };
 let homeSearchDetails = new Map();
 let familyRewardsDetail = null;
 let openRequestsDetail = null;
@@ -154,6 +159,7 @@ async function refresh() {
     const draft = captureTaskDraft();
     const detailTarget = entityDetail?.source;
     const nextDashboard = await request("/api/dashboard");
+    syncMetrics = await request("/api/sync-metrics").catch(() => ({ status: "unavailable" }));
     const homeSearchLoad = await loadHomeSearchDetails(nextDashboard);
     const rewardsLoad = await loadFamilyRewardsDetail(nextDashboard);
     const requestsLoad = await loadOpenRequestsDetail(nextDashboard);
@@ -261,13 +267,15 @@ function render() {
     renderMaintenance();
   } else if (activeView === "yard") {
     renderYard();
+  } else if (activeView === "sync") {
+    renderSyncMetrics();
   } else if (activeView === "history") {
     renderHistory();
   } else {
     renderOverview();
   }
   resetInspector();
-  if (!entityDetail) renderSectionTasks();
+  if (!entityDetail && activeView !== "sync") renderSectionTasks();
 }
 
 function renderOverview() {
@@ -3231,3 +3239,56 @@ setInterval(refresh, 300000);
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") refresh();
 });
+
+function formatSyncBytes(value) {
+  if (value == null || !Number.isFinite(value) || value < 0) return "—";
+  const units = ["B", "KB", "MB", "GB", "TB", "PB"];
+  let scaled = value;
+  let unit = 0;
+  while (unit < units.length - 1 && scaled >= 1000) {
+    scaled /= 1000;
+    unit++;
+  }
+  // Do not display 1,000 KB for a value that rounds to 1 MB.
+  if (unit > 0 && unit < units.length - 1 && Math.round(scaled * 10) >= 10000) {
+    scaled /= 1000;
+    unit++;
+  }
+  return `${new Intl.NumberFormat(undefined, {maximumFractionDigits: unit ? 1 : 0}).format(scaled)} ${units[unit]}`;
+}
+
+function renderSyncMetrics() {
+  const metrics = syncMetrics;
+  const number = value => value == null ? "—" : Number(value).toLocaleString();
+  const date = value => value ? new Date(value).toLocaleString() : "Unknown";
+  const labels = {ok: "OK", idle: "Idle", "never-seen": "Never seen", error: "Error", unknown: "Unknown", running: "Running"};
+  const badge = (state, camera = false) => {
+    const label = camera && state === "never-seen" ? "Waiting for first upload"
+      : camera && state === "unknown" ? "Not checked recently" : labels[state] || state;
+    return `<span class="sync-state sync-state-${escapeHtml(state)}">${escapeHtml(label)}</span>`;
+  };
+  if (!metrics.sources) {
+    app.innerHTML = `<section class="panel"><div class="panel-header"><h2>Sync metrics</h2></div><p class="empty">${metrics.status === "disabled" ? "No sync metrics source configured." : "Metrics unavailable. This is not confirmation of a successful sync."}</p></section>`;
+    return;
+  }
+  const trend = source => {
+    const samples = metrics.history.map(item => ({t: Date.parse(item.timestamp), n: item.files[source.id]})).filter(item => item.n != null);
+    if (samples.length < 2) return '<p class="muted-copy">Waiting for more samples.</p>';
+    const begin = samples[0].t, span = Math.max(1, samples.at(-1).t - begin);
+    const max = Math.max(1, ...samples.map(item => item.n));
+    const points = samples.map(item => `${(4 + (item.t-begin)/span*292).toFixed(1)},${(70-item.n/max*62).toFixed(1)}`).join(" ");
+    return `<svg class="sync-trend" viewBox="0 0 300 75" role="img" aria-label="Observed file count trend"><path d="M4 70H296" class="sync-grid"/><polyline points="${points}" class="sync-line"/></svg><div class="sync-trend-label"><span>${escapeHtml(date(new Date(begin).toISOString()))}</span><span>${number(samples.at(-1).n)} files</span></div>`;
+  };
+  const notes = [
+    "File counts are current receipts per source, not unique photos or restored backups.",
+    "Camera contact is an observed successful SSH login, not proof of a completed sync.",
+    "No recent new files may simply mean idle.",
+  ];
+  if (metrics.sources.some(source => source.id.endsWith("-accepted"))) {
+    notes.push("Archived originals are finalized files copied into the server’s immutable archive, not locked phone photos or proof of a Restic backup.");
+  }
+  app.innerHTML = `<section class="panel sync-source-panel"><div class="panel-header"><h2>Sync sources</h2><div class="sync-header-meta"><span>Sampled ${escapeHtml(date(metrics.generated_at))}</span><details class="sync-info"><summary aria-label="About sync metrics" title="${escapeHtml(notes.join(" "))}"><span aria-hidden="true">ⓘ</span></summary><div class="sync-info-content">${notes.map(note => `<p>${escapeHtml(note)}</p>`).join("")}</div></details></div></div>
+    ${metrics.status === "stale" ? '<p class="sync-banner">Collector data is stale. Counts below are last observed, not live.</p>' : ''}
+    <div class="sync-cards">${metrics.sources.map(source => `<article class="sync-card"><div class="sync-card-title"><h3>${escapeHtml(source.label)}</h3>${badge(source.status, source.id.endsWith("-camera"))}</div><p class="sync-total">${number(source.files)} <small>files received</small></p><dl><dt>Size</dt><dd${source.bytes == null ? "" : ` title="${escapeHtml(number(source.bytes))} bytes"` }>${formatSyncBytes(source.bytes)}</dd><dt>Partial files</dt><dd>${number(source.partials)}</dd><dt>Last receipt</dt><dd>${escapeHtml(date(source.last_success))}</dd><dt>Last contact</dt><dd>${escapeHtml(date(source.last_attempt))}</dd>${source.expected == null ? "" : `<dt>Verified</dt><dd>${number(source.verified)} / ${number(source.expected)}</dd>`}</dl>${trend(source)}</article>`).join("")}</div></section>
+    <section class="panel"><div class="panel-header"><h2>Job health</h2></div><div class="sync-cards">${metrics.jobs.map(job => `<article class="sync-card"><div class="sync-card-title"><h3>${escapeHtml(job.label)}</h3>${badge(job.status)}</div><dl><dt>Last successful</dt><dd>${escapeHtml(date(job.last_success))}</dd><dt>Last attempt</dt><dd>${escapeHtml(date(job.last_attempt))}</dd></dl></article>`).join("")}</div></section>`;
+}

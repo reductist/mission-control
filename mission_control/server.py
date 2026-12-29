@@ -87,6 +87,7 @@ from mission_control.tasks import (
     UnfinishedChildrenError,
 )
 from mission_control.task_metadata import TASK_TAG_CATALOG, validate_task_request
+from mission_control.sync_metrics import prometheus_sync_metrics, read_sync_metrics
 
 MAX_REQUEST_BYTES = 64 * 1024
 _TASK_PATH = re.compile(r"^/api/tasks/([^/]+)$")
@@ -148,12 +149,14 @@ class MissionControlApplication:
         builtin_plugins: Iterable[PreparedPlugin] = (),
         plugin_failures: Mapping[str, tuple[str, str]] | None = None,
         attribution_catalog: AttributionCatalog | None = None,
+        sync_metrics_path: Path | None = None,
     ) -> None:
         MigrationRunner(database).apply()
         self.repository = TaskRepository(database)
         self.contact_repository = ContactRepository(database)
         self.annotation_repository = AnnotationRepository(database)
         self.demo = demo
+        self.sync_metrics_path = sync_metrics_path
         self.write_token = write_token or secrets.token_urlsafe(24)
         self.agenda_contributions = tuple(agenda_contributions)
         self.attribution_catalog = attribution_catalog or AttributionCatalog()
@@ -729,6 +732,17 @@ def _handler_for(application: MissionControlApplication):
                     application.health(),
                 )
                 return
+            if path == "/metrics":
+                projection = read_sync_metrics(application.sync_metrics_path)
+                self._send_bytes(
+                    HTTPStatus.OK,
+                    prometheus_sync_metrics(projection).encode("utf-8"),
+                    "text/plain; version=0.0.4; charset=utf-8",
+                )
+                return
+            if path == "/api/sync-metrics":
+                self._send_json(HTTPStatus.OK, read_sync_metrics(application.sync_metrics_path))
+                return
             if path == "/api/dashboard":
                 self._send_json(HTTPStatus.OK, application.dashboard())
                 return
@@ -1030,6 +1044,7 @@ def build_parser() -> argparse.ArgumentParser:
         default=argparse.SUPPRESS,
         help="load the synthetic House fixture and seed its example task",
     )
+    parser.add_argument("--sync-metrics", type=Path, help="Read a trusted, aggregate-only host metrics JSON projection")
     return parser
 
 
@@ -1064,6 +1079,7 @@ def main(argv: list[str] | None = None) -> int:
         demo=snapshot.demo,
         builtin_plugins=builtin_plugins,
         attribution_catalog=snapshot.attribution_catalog,
+        sync_metrics_path=args.sync_metrics,
     )
     server = build_server(application, snapshot.host, snapshot.port)
     host, port = server.server_address[:2]
